@@ -1,0 +1,202 @@
+EXPERIMENT 9
+Objective: Implement user authentication in a web app using Node.js, Express.js,
+MongoDB, and JWT for secure login/logout functionality.
+1. Aim
+To implement user registration, login and logout in a web app using Node.js, Express.js,
+MongoDB and JSON Web Tokens (JWT).
+2. Software Required
+•
+
+Visual Studio Code (code editor)
+• Web Browser (Google Chrome)
+• Git and GitHub (version control and online repository)
+• Node.js and npm
+• Postman (to test the API)
+• Express.js, Mongoose, bcryptjs, jsonwebtoken and dotenv (npm packages)
+• MongoDB Atlas (free cloud database)
+•
+
+Render (to host the app online)
+
+3. Description
+Authentication checks who the user is. In this experiment, a new user registers with an
+email and password. The password is hashed using bcrypt before it is saved in
+MongoDB, so the real password is never stored.
+When the user logs in, the server checks the password and sends a JWT (JSON Web
+Token). The browser saves this token and sends it with every request to a protected
+route. A middleware function verifies the token before allowing access. Logout is done
+by deleting the token from the browser.
+Secret values such as the MongoDB link and the JWT secret are kept in a .env file and
+are not uploaded to GitHub.
+
+4. Source Code
+File 1: public/index.html
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Login System</title>
+<style>
+
+
+
+body { font-family: Arial, sans-serif; text-align: center; margin: 20px; }
+input { display: block; margin: 8px auto; padding: 6px; width: 200px; }
+button { padding: 6px 12px; margin: 4px; cursor: pointer; }
+</style>
+</head>
+<body>
+<h1>Login System</h1>
+<input type="email" id="email" placeholder="Email">
+<input type="password" id="password" placeholder="Password">
+<button onclick="register()">Register</button>
+<button onclick="login()">Login</button>
+<button onclick="profile()">My Profile</button>
+<button onclick="logout()">Logout</button>
+<p id="message"></p>
+<script>
+var message = document.getElementById("message");
+function send(url) {
+return fetch(url, {
+method: "POST",
+headers: { "Content-Type": "application/json" },
+body: JSON.stringify({
+email: document.getElementById("email").value,
+password: document.getElementById("password").value
+})
+}).then(function (r) { return r.json(); });
+}
+function register() {
+send("/api/register").then(function (d) { message.textContent = d.message; });
+}
+function login() {
+send("/api/login").then(function (d) {
+if (d.token) localStorage.setItem("token", d.token); // save the token
+message.textContent = d.message;
+});
+}
+function profile() {
+fetch("/api/profile", {
+headers: { Authorization: "Bearer " + localStorage.getItem("token") }
+})
+.then(function (r) { return r.json(); })
+
+
+
+.then(function (d) {
+message.textContent = d.email ? "Logged in as: " + d.email : d.message;
+});
+}
+function logout() {
+localStorage.removeItem("token"); // delete the token = logout
+message.textContent = "Logged out";
+}
+</script>
+File 2: server.js
+require("dotenv").config();
+const express = require("express");
+const mongoose = require("mongoose");
+const bcrypt = require("bcryptjs");
+const jwt = require("jsonwebtoken");
+const app = express();
+app.use(express.json());
+app.use(express.static("public"));
+// Connect to MongoDB
+mongoose.connect(process.env.MONGO_URI)
+
+.then(() => console.log("MongoDB connected"))
+.catch((err) => console.log("MongoDB error:", err.message));
+// User model
+const User = mongoose.model("User", new mongoose.Schema({
+email: { type: String, required: true, unique: true },
+password: { type: String, required: true },
+}));
+// Middleware: checks the token
+function checkToken(req, res, next) {
+const token = (req.headers.authorization || "").split(" ")[1];
+if (!token) return res.status(401).json({ message: "Please login first" });
+try {
+req.user = jwt.verify(token, process.env.JWT_SECRET);
+next();
+} catch (err) {
+res.status(401).json({ message: "Invalid or expired token" });
+}
+}
+
+
+
+// REGISTER
+app.post("/api/register", async (req, res) => {
+const { email, password } = req.body;
+if (!email || !password) return res.status(400).json({ message: "Email and password
+needed" });
+const exists = await User.findOne({ email });
+if (exists) return res.status(400).json({ message: "User already exists" });
+const hashed = await bcrypt.hash(password, 10); // never save plain password
+await User.create({ email, password: hashed });
+res.json({ message: "Registered successfully" });
+});
+// LOGIN
+app.post("/api/login", async (req, res) => {
+const { email, password } = req.body;
+const user = await User.findOne({ email });
+if (!user) return res.status(400).json({ message: "Wrong email or password" });
+const ok = await bcrypt.compare(password, user.password);
+if (!ok) return res.status(400).json({ message: "Wrong email or password" });
+const token = jwt.sign({ id: user._id }, process.env.JWT_SECRET, { expiresIn: "1h" });
+res.json({ message: "Login successful", token });
+});
+// PROTECTED page data (needs a valid token)
+app.get("/api/profile", checkToken, async (req, res) => {
+const user = await User.findById(req.user.id).select("-password");
+res.json(user);
+});
+// LOGOUT is done in the browser by deleting the token
+app.listen(process.env.PORT || 3000, () => console.log("Server running on
+http://localhost:3000"));
+File 3: package.json
+{
+"name": "login-app",
+"version": "1.0.0",
+"scripts": { "start": "node server.js" },
+"dependencies": {
+"bcryptjs":
+"^2.4.3",
+"dotenv":
+"^16.4.5",
+"express":
+"^4.19.2",
+"jsonwebtoken": "^9.0.2",
+"mongoose": "^8.5.0"
+
+
+
+}
+}
+File 4: .env
+MONGO_URI=mongodb+srv://j25ds170_db_user:uwvui4u025811c8y@cluster0.vvb1i6
+d.mongodb.net/
+JWT_SECRET=render
+
+5. Output
+A login system where a user can register, log in, view the protected profile and log out.
+After logout, the profile route refuses access.
+Live Website Link: Login System
+GitHub Repository Link: ABHISHEK-DHASMANA/exp09-login
+Output Screenshots:
+Registered successfully
+
+Login successful
+
+
+
+My Profile (Logged in as: email)
+
+Logged out
+
+6. Conclusion:
+In this experiment, I implemented user authentication using Node.js, Express.js,
+MongoDB and JWT. I learned how to hash passwords with bcrypt, create and verify a
+JWT, protect a route using middleware, and keep secret values safe using environment
+variables.
